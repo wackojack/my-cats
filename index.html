@@ -1,0 +1,1847 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#F4A261">
+<title>猫咪管家 · 个人版</title>
+<!-- ════════════════════════════════════════════════════════════════
+     单人部署版 — 给自己用，不需要登录注册
+     1. 在 supabase.com 注册 → 新建项目 → 复制 anon key 和 URL
+     2. 在 SQL Editor 中执行下方注释中的 CREATE TABLE 语句
+     3. 将下面 SUPABASE_URL 和 SUPABASE_ANON_KEY 改为你自己的
+     4. 部署到 GitHub Pages → 打开即用
+     ════════════════════════════════════════════════════════════════ -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --bg: #FFF8F0;
+  --card: #FFFFFF;
+  --primary: #F4A261;
+  --primary-light: #FAD7A1;
+  --secondary: #E76F51;
+  --text: #2D3436;
+  --text-light: #636E72;
+  --border: #FFE4C4;
+  --success: #2ECC71;
+  --shadow: 0 4px 20px rgba(244,162,97,0.15);
+  --shadow-hover: 0 8px 30px rgba(244,162,97,0.25);
+}
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { background: var(--bg); }
+body {
+  font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding-bottom: 80px;
+}
+.header {
+  background: rgba(255, 255, 255, 0.96);
+  color: var(--text);
+  padding: 14px 20px 16px;
+  position: sticky;
+  top: 0; z-index: 100;
+  border-bottom: 0.5px solid rgba(0, 0, 0, 0.06);
+}
+.header-inner {
+  max-width: 600px; margin: 0 auto;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px;
+}
+.header-titles { display: flex; flex-direction: column; min-width: 0; }
+.header h1 {
+  font-size: 20px; font-weight: 700; letter-spacing: 0.5px;
+  color: var(--text); line-height: 1.2;
+}
+.header p {
+  font-size: 11px; color: var(--text-light); margin-top: 2px;
+  font-weight: 500; letter-spacing: 0.3px;
+}
+.header-logo {
+  width: 40px; height: 40px; border-radius: 12px;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 12px rgba(231, 111, 81, 0.25);
+  flex-shrink: 0;
+}
+.header-logo svg { width: 24px; height: 24px; }
+.tab-content {
+  display: none;
+  padding: 16px;
+  max-width: 600px;
+  margin: 0 auto;
+  animation: fadeIn 0.3s ease;
+}
+.tab-content.active { display: block; }
+@keyframes fadeIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+.card {
+  background: var(--card);
+  border-radius: 20px;
+  padding: 20px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.card:active { transform: scale(0.98); }
+.card-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card-title .icon { font-size: 20px; }
+.cat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 16px;
+}
+.cat-card {
+  background: var(--card);
+  border-radius: 20px;
+  padding: 16px;
+  text-align: center;
+  box-shadow: var(--shadow);
+  transition: all 0.3s;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+.cat-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 4px;
+  background: linear-gradient(90deg, var(--primary), var(--secondary));
+  border-radius: 20px 20px 0 0;
+}
+.cat-card:hover { box-shadow: var(--shadow-hover); transform: translateY(-4px); }
+.cat-avatar {
+  width: 80px; height: 80px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 40px; position: relative;
+}
+.cat-avatar svg { width: 100%; height: 100%; }
+.cat-name { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+.cat-info { font-size: 12px; color: var(--text-light); line-height: 1.6; }
+.cat-weight {
+  display: inline-block;
+  background: var(--primary-light);
+  color: var(--secondary);
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 12px; font-weight: 600; margin-top: 6px;
+}
+.gender-badge {
+  position: absolute; top: 12px; right: 12px;
+  width: 24px; height: 24px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; background: var(--bg);
+}
+.gender-male { color: #3498DB; }
+.gender-female { color: #E91E63; }
+.btn-add {
+  position: fixed; bottom: 40px; left: 50%;
+  transform: translateX(-50%);
+  width: 52px; height: 52px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
+  color: white; border: none; font-size: 26px;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(231, 111, 81, 0.45), 0 0 0 4px var(--bg);
+  transition: all 0.25s; z-index: 101;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 300;
+}
+.btn-add.btn-back {
+  background: linear-gradient(135deg, #6366F1, #818CF8);
+  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.35), 0 0 0 4px var(--bg);
+}
+.btn-add:active { transform: translateX(-50%) scale(0.88); }
+.btn-add:hover { transform: translateX(-50%) translateY(-2px); }
+.modal-overlay {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.5); z-index: 200;
+  display: none; align-items: flex-end; justify-content: center;
+  backdrop-filter: blur(4px);
+}
+.modal-overlay.active { display: flex; }
+.modal {
+  background: var(--card); width: 100%; max-width: 500px;
+  border-radius: 24px 24px 0 0; padding: 24px;
+  max-height: 90vh; overflow-y: auto;
+  animation: slideUp 0.3s ease;
+}
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.modal-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 20px;
+}
+.modal-title { font-size: 18px; font-weight: 700; }
+.modal-close {
+  width: 32px; height: 32px; border-radius: 50%; border: none;
+  background: var(--bg); font-size: 18px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.form-group { margin-bottom: 16px; }
+.form-label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+.form-input, .form-select, .form-textarea {
+  width: 100%; padding: 12px 16px;
+  border: 2px solid var(--border); border-radius: 12px;
+  font-size: 16px; background: var(--bg);
+  transition: border-color 0.2s; font-family: inherit;
+}
+.form-input:focus, .form-select:focus, .form-textarea:focus { outline: none; border-color: var(--primary); }
+.form-textarea { resize: vertical; min-height: 80px; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.btn-submit {
+  width: 100%; padding: 14px; border: none; border-radius: 12px;
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
+  color: white; font-size: 16px; font-weight: 600; cursor: pointer;
+  transition: opacity 0.2s; margin-top: 8px;
+}
+.btn-submit:active { opacity: 0.8; }
+.btn-danger { background: linear-gradient(135deg, #E74C3C, #C0392B); }
+.btn-secondary { background: var(--bg); color: var(--text); border: 2px solid var(--border); }
+.btn-outline {
+  width: 100%; padding: 12px; border: 2px solid var(--border); border-radius: 12px;
+  background: var(--card); color: var(--text); font-size: 14px; font-weight: 600;
+  cursor: pointer; transition: all 0.2s; margin-top: 8px;
+}
+.btn-outline:active { background: var(--bg); }
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: #FFFFFF;
+  display: flex; justify-content: space-around; align-items: center;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  gap: 4px;
+  border-top: 0.5px solid rgba(0, 0, 0, 0.06);
+  z-index: 100;
+}
+.nav-item {
+  flex: 1; text-align: center;
+  cursor: pointer; transition: all 0.25s;
+  border: none; background: none; font-family: inherit;
+  padding: 6px 4px; border-radius: 12px;
+  display: flex; flex-direction: column; align-items: center;
+  color: #9ca3af;
+  position: relative;
+}
+.nav-item .nav-icon {
+  font-size: 22px; display: block;
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  filter: grayscale(0.5); opacity: 0.7;
+}
+.nav-label {
+  font-size: 10px; font-weight: 600;
+  margin-top: 3px; letter-spacing: 0.2px;
+  transition: all 0.25s;
+}
+.nav-item.active {
+  color: var(--secondary);
+  background: linear-gradient(180deg, rgba(244, 162, 97, 0.08), rgba(231, 111, 81, 0.04));
+}
+.nav-item.active .nav-icon {
+  transform: translateY(-2px) scale(1.12);
+  filter: grayscale(0); opacity: 1;
+}
+.nav-item.active .nav-label { color: var(--secondary); }
+.nav-item:active { transform: scale(0.94); }
+/* 体重标签右推 + 疫苗标签左推，给中间按钮留空间 */
+.nav-item:nth-child(2) { padding-right: 10px; }
+.nav-item:nth-child(3) { padding-left: 10px; }
+.timeline { position: relative; padding-left: 24px; }
+.timeline::before {
+  content: ''; position: absolute; left: 7px; top: 0; bottom: 0;
+  width: 2px; background: var(--border);
+}
+.timeline-item { position: relative; padding-bottom: 20px; }
+.timeline-dot {
+  position: absolute; left: -24px; top: 2px;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: var(--primary); border: 3px solid var(--card);
+  box-shadow: 0 0 0 2px var(--primary);
+}
+.timeline-content { background: var(--bg); padding: 12px 16px; border-radius: 12px; }
+.timeline-delete-row { display: flex; justify-content: flex-end; margin-top: 8px; }
+  .btn-delete {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 4px 10px; border-radius: 8px;
+    border: 1px solid #fecaca; background: #fef2f2;
+    color: #dc2626; font-size: 12px; font-weight: 500;
+    cursor: pointer; white-space: nowrap; line-height: 1.4;
+    transition: all 0.15s;
+  }
+  .btn-delete:active { transform: scale(0.95); background: #fee2e2; }
+.timeline-header { display: flex; align-items: center; gap: 10px; }
+.timeline-avatar { width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0; overflow: hidden; box-shadow: var(--shadow-sm); background: var(--card); }
+.timeline-avatar svg { display: block; width: 100%; height: 100%; }
+.timeline-cat-inline { font-size: 12px; color: var(--primary-deep); font-weight: 600; }
+.timeline-date { font-size: 12px; color: var(--text-light); margin-bottom: 4px; }
+.timeline-title { font-weight: 600; font-size: 14px; }
+.timeline-cat { font-size: 12px; color: var(--primary); margin-top: 4px; }
+.chart-container {
+  background: var(--card); border-radius: 20px; padding: 20px;
+  margin-bottom: 16px; box-shadow: var(--shadow);
+}
+.chart-canvas { width: 100%; height: 250px; }
+.filter-tabs {
+  display: flex; gap: 8px; margin-bottom: 16px;
+  overflow-x: auto; padding-bottom: 4px;
+  -webkit-overflow-scrolling: touch;
+}
+.filter-tab {
+  padding: 6px 14px; border-radius: 20px;
+  border: 2px solid var(--border); background: var(--card);
+  font-size: 14px; cursor: pointer; white-space: nowrap;
+  transition: all 0.2s; font-family: inherit;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.filter-tab.active { background: var(--primary); color: white; border-color: var(--primary); }
+.filter-avatar { width: 22px; height: 22px; border-radius: 50%; overflow: hidden; display: inline-block; flex-shrink: 0; background: var(--bg); }
+.filter-avatar svg { display: block; width: 100%; height: 100%; }
+.empty-state { text-align: center; padding: 40px 20px; color: var(--text-light); }
+.empty-state .icon { font-size: 60px; margin-bottom: 12px; opacity: 0.5; }
+.empty-state p { font-size: 14px; }
+.stats-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+  margin-bottom: 16px;
+}
+.stat-card {
+  background: var(--card); border-radius: 16px;
+  padding: 16px 8px; text-align: center; box-shadow: var(--shadow);
+}
+.stat-value { font-size: 24px; font-weight: 700; color: var(--secondary); }
+.stat-label { font-size: 12px; color: var(--text-light); margin-top: 4px; }
+  .record-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 0; border-bottom: 1px solid var(--border); gap: 12px;
+  }
+  .record-item:last-child { border-bottom: none; }
+  .record-info { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
+  .record-info .record-text { min-width: 0; flex: 1; }
+.record-avatar { width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0; overflow: hidden; box-shadow: var(--shadow-sm); }
+.record-avatar svg { display: block; width: 100%; height: 100%; }
+.record-text { min-width: 0; }
+  .record-info h4 { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .record-info p { font-size: 12px; color: var(--text-light); margin-top: 2px; }
+.record-value { font-size: 16px; font-weight: 700; color: var(--secondary); }
+.record-actions { display: flex; gap: 8px; }
+.btn-icon {
+  width: 32px; height: 32px; border-radius: 8px;
+  border: none; background: var(--bg); cursor: pointer;
+  font-size: 16px; display: flex; align-items: center; justify-content: center;
+}
+.color-picker { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; padding: 4px 0; }
+.color-option {
+  width: 100%; aspect-ratio: 1; border-radius: 50%;
+  cursor: pointer; border: 2.5px solid transparent;
+  transition: all 0.2s; overflow: hidden; background: transparent;
+  padding: 0; display: flex; align-items: center; justify-content: center;
+}
+.color-option:hover { transform: scale(1.08); }
+.color-option.selected {
+  border-color: var(--secondary);
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--secondary);
+  transform: scale(1.08);
+}
+.color-option svg { width: 100%; height: 100%; display: block; }
+.cat-color-preview {
+  display: flex; justify-content: center; align-items: center;
+  padding: 12px 0 16px;
+}
+.cat-color-preview svg { display: block; }
+.toast {
+  position: fixed; top: 16px; left: 50%;
+  transform: translateX(-50%) translateY(-200%);
+  background: rgba(45, 52, 54, 0.95); color: white;
+  padding: 10px 20px; border-radius: 999px;
+  font-size: 13px; font-weight: 500; z-index: 9999;
+  transition: transform 0.3s, opacity 0.3s; pointer-events: none;
+  opacity: 0; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  max-width: 80vw; text-align: center;
+}
+.toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+.detail-header {
+  text-align: center; padding: 20px;
+  background: linear-gradient(135deg, var(--primary-light), var(--bg));
+  border-radius: 20px; margin-bottom: 16px;
+}
+.detail-avatar { width: 100px; height: 100px; margin: 0 auto 12px; }
+.detail-name { font-size: 20px; font-weight: 700; }
+.detail-meta { font-size: 14px; color: var(--text-light); margin-top: 4px; }
+.section-title { font-size: 16px; font-weight: 700; margin: 20px 0 12px; display: flex; align-items: center; gap: 8px; }
+.delete-confirm { text-align: center; padding: 20px; }
+.delete-confirm p { margin-bottom: 20px; color: var(--text-light); }
+.btn-group { display: flex; gap: 12px; }
+.btn-group .btn-submit { flex: 1; }
+/* Export/Import buttons */
+.export-import-bar {
+  display: flex; gap: 8px; margin-bottom: 16px;
+}
+.export-import-bar .btn-outline { flex: 1; margin-top: 0; }
+
+  .reminder-banner {
+    background: linear-gradient(135deg, #fff7ed, #fef3c7);
+    border: 1px solid #fdba74;
+    border-radius: 14px; padding: 14px 16px; margin-bottom: 16px;
+    animation: reminderPulse 2s ease-in-out infinite;
+  }
+  @keyframes reminderPulse {
+    0%, 100% { box-shadow: 0 2px 8px rgba(251,146,60,0.15); }
+    50% { box-shadow: 0 4px 16px rgba(251,146,60,0.3); }
+  }
+  .reminder-title {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 14px; font-weight: 700; color: #c2410c; margin-bottom: 10px;
+  }
+  .reminder-list { display: flex; flex-direction: column; gap: 8px; }
+  .reminder-item {
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(255,255,255,0.7); border-radius: 10px; padding: 8px 10px;
+  }
+  .reminder-item .reminder-avatar { width: 28px; height: 28px; border-radius: 50%; overflow: hidden; flex-shrink: 0; }
+  .reminder-item .reminder-text { flex: 1; min-width: 0; }
+  .reminder-item .reminder-name { font-size: 13px; font-weight: 600; color: #9a3412; }
+  .reminder-item .reminder-date { font-size: 11px; color: #c2410c; margin-top: 1px; }
+  .reminder-item .reminder-urgent {
+    display: inline-block; padding: 2px 8px; border-radius: 6px;
+    font-size: 11px; font-weight: 600; white-space: nowrap;
+  }
+  .reminder-urgent.due { background: #ef4444; color: #fff; }
+  .reminder-urgent.soon { background: #f59e0b; color: #fff; }
+
+  /* 猫粮筛选器 */
+  .filter-bar { display: flex; gap: 8px; padding: 12px 16px; background: var(--bg); border-radius: 12px; margin-bottom: 12px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .filter-btn { flex: 1; min-width: 0; padding: 8px 12px; font-size: 13px; font-weight: 500; color: var(--text-light); background: var(--card); border: 1.5px solid var(--border); border-radius: 8px; cursor: pointer; white-space: nowrap; transition: all 0.2s; text-align: center; }
+  .filter-btn.active { color: #fff; background: linear-gradient(135deg, var(--primary), var(--secondary)); border-color: transparent; box-shadow: 0 2px 8px rgba(255,107,53,0.3); }
+  .filter-btn:hover:not(.active) { border-color: var(--primary); color: var(--primary); }
+
+  /* 总花费统计 */
+  .cost-summary { background: linear-gradient(135deg, #fff7ed, #ffedd5); border-radius: 16px; padding: 20px; margin-bottom: 12px; text-align: center; }
+  .cost-summary .label { font-size: 14px; color: var(--text-light); margin-bottom: 8px; }
+  .cost-summary .amount { font-size: 32px; font-weight: 700; color: var(--primary); line-height: 1.2; }
+  .cost-summary .amount small { font-size: 16px; font-weight: 500; }
+  .cost-summary .period { font-size: 13px; color: var(--text-light); margin-top: 8px; }
+
+  /* ==================== Auth Page ==================== */
+  #auth-page {
+    position: fixed; inset: 0; z-index: 1000;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #FFF8F0 0%, #FFE4C4 100%);
+    padding: 24px;
+  }
+  #auth-page.hidden { display: none; }
+  .auth-card {
+    background: var(--card); border-radius: 24px; padding: 40px 32px 32px;
+    max-width: 380px; width: 100%; box-shadow: 0 8px 40px rgba(244,162,97,0.2);
+    text-align: center;
+  }
+  .auth-card .auth-logo { font-size: 56px; margin-bottom: 8px; }
+  .auth-card h2 { font-size: 22px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+  .auth-card .auth-sub { font-size: 13px; color: var(--text-light); margin-bottom: 28px; }
+  .auth-card .form-group { margin-bottom: 16px; text-align: left; }
+  .auth-card .form-input {
+    width: 100%; padding: 12px 14px; border: 1.5px solid var(--border);
+    border-radius: 12px; font-size: 15px; outline: none; background: var(--bg);
+    transition: border-color 0.2s;
+  }
+  .auth-card .form-input:focus { border-color: var(--primary); }
+  .auth-card .btn-submit {
+    width: 100%; padding: 14px; font-size: 16px; font-weight: 600;
+    background: linear-gradient(135deg, var(--primary), var(--secondary));
+    color: #fff; border: none; border-radius: 12px; cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  .auth-card .btn-submit:active { opacity: 0.8; }
+  .auth-card .auth-switch {
+    margin-top: 18px; font-size: 13px; color: var(--text-light);
+  }
+  .auth-card .auth-switch a {
+    color: var(--primary); font-weight: 600; cursor: pointer; text-decoration: none;
+  }
+  .auth-card .auth-error {
+    background: #fef2f2; color: #dc2626; font-size: 13px;
+    padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; display: none;
+  }
+  .auth-card .auth-error.show { display: block; }
+  .auth-card .auth-loader {
+    display: none; text-align: center; padding: 20px; color: var(--text-light);
+  }
+  .auth-card .auth-loader.show { display: block; }
+
+  /* User header button */
+  .user-badge {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--bg); padding: 4px 10px 4px 6px;
+    border-radius: 20px; font-size: 12px; color: var(--text);
+    cursor: pointer; border: 1px solid var(--border);
+    white-space: nowrap; max-width: 140px;
+  }
+  .user-badge .avatar { width: 24px; height: 24px; border-radius: 50%; background: var(--primary-light); display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+  .user-badge .email { overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="header-inner">
+    <div class="header-logo">
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <ellipse cx="12" cy="14" rx="6" ry="5.5" fill="white"/>
+        <polygon points="6,8 4,3 9,6" fill="white"/>
+        <polygon points="18,8 20,3 15,6" fill="white"/>
+        <circle cx="10" cy="13" r="1.2" fill="#E76F51"/>
+        <circle cx="14" cy="13" r="1.2" fill="#E76F51"/>
+        <path d="M 12 15 Q 11 16.5 10 16" stroke="#E76F51" stroke-width="0.8" fill="none" stroke-linecap="round"/>
+        <path d="M 12 15 Q 13 16.5 14 16" stroke="#E76F51" stroke-width="0.8" fill="none" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="header-titles">
+      <h1>猫咪管家</h1>
+      <p>记录每一只毛孩子的成长</p>
+    </div>
+    <div class="user-badge" id="user-badge" onclick="showLogoutConfirm()" style="display:none;">
+      <div class="avatar">🐱</div>
+      <span class="email" id="user-email"></span>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== Auth Page ==================== -->
+<div id="auth-page" class="hidden">
+  <div class="auth-card" id="auth-card">
+    <div class="auth-logo">🐱</div>
+    <h2>猫咪管家</h2>
+    <div class="auth-sub">登录后即可管理你的猫咪们</div>
+    <div class="auth-error" id="auth-error"></div>
+
+    <!-- Login Form -->
+    <div id="auth-login">
+      <div class="form-group"><input type="email" class="form-input" id="login-email" placeholder="邮箱" autocomplete="email"></div>
+      <div class="form-group"><input type="password" class="form-input" id="login-password" placeholder="密码（至少6位）" autocomplete="current-password"></div>
+      <button class="btn-submit" onclick="handleLogin()">登 录</button>
+      <div class="auth-switch">还没有账号？<a onclick="showRegister()">注册一个</a></div>
+    </div>
+
+    <!-- Register Form -->
+    <div id="auth-register" style="display:none;">
+      <div class="form-group"><input type="email" class="form-input" id="reg-email" placeholder="邮箱" autocomplete="email"></div>
+      <div class="form-group"><input type="password" class="form-input" id="reg-password" placeholder="密码（至少6位）" autocomplete="new-password"></div>
+      <div class="form-group"><input type="password" class="form-input" id="reg-confirm" placeholder="确认密码" autocomplete="new-password"></div>
+      <button class="btn-submit" onclick="handleRegister()">注 册</button>
+      <div class="auth-switch">已有账号？<a onclick="showLogin()">去登录</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- Home Tab -->
+<div class="tab-content active" id="tab-home">
+  <div class="stats-grid" id="stats-grid">
+    <div class="stat-card">
+      <div class="stat-value" id="stat-count">0</div>
+      <div class="stat-label">猫咪数量</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="stat-vaccine">0</div>
+      <div class="stat-label">疫苗记录</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="stat-food">0</div>
+      <div class="stat-label">猫粮开包</div>
+    </div>
+  </div>
+  <div class="export-import-bar">
+    <button class="btn-outline" onclick="exportData()">📤 导出数据</button>
+    <button class="btn-outline" onclick="showImportModal()">📥 导入数据</button>
+  </div>
+  <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(this)">
+  <div id="vaccine-reminder"></div>
+  <div id="cat-list">
+    <div class="empty-state">
+      <div class="icon">🐱</div>
+      <p>还没有添加猫咪哦<br>点击右下角按钮添加第一只喵~</p>
+    </div>
+  </div>
+</div>
+
+<!-- Weight Tab -->
+<div class="tab-content" id="tab-weight">
+  <div class="filter-tabs" id="weight-filter">
+    <button class="filter-tab active" data-cat="all">全部</button>
+  </div>
+  <div id="weight-content">
+    <div class="empty-state">
+      <div class="icon">📊</div>
+      <p>还没有体重记录</p>
+    </div>
+  </div>
+</div>
+
+<!-- Vaccine Tab -->
+<div class="tab-content" id="tab-vaccine">
+  <div class="filter-tabs" id="vaccine-filter">
+    <button class="filter-tab active" data-cat="all">全部</button>
+  </div>
+  <div id="vaccine-content">
+    <div class="empty-state">
+      <div class="icon">💉</div>
+      <p>还没有疫苗记录</p>
+    </div>
+  </div>
+</div>
+
+<!-- Food Tab -->
+<div class="tab-content" id="tab-food">
+  <div class="filter-bar" id="food-filter">
+    <button class="filter-btn active" data-period="all" onclick="filterFood('all')">全部</button>
+    <button class="filter-btn" data-period="30" onclick="filterFood('30')">30天</button>
+    <button class="filter-btn" data-period="90" onclick="filterFood('90')">90天</button>
+    <button class="filter-btn" data-period="365" onclick="filterFood('365')">1年</button>
+  </div>
+  <div class="cost-summary" id="food-cost-summary">
+    <div class="label">在所有时间内被猫咪掏空了</div>
+    <div class="amount" id="food-total-cost">¥0</div>
+    <div class="period" id="food-cost-period">共 0 包猫粮</div>
+  </div>
+  <div id="food-content">
+    <div class="empty-state">
+      <div class="icon">🍖</div>
+      <p>还没有猫粮开包记录</p>
+    </div>
+  </div>
+</div>
+
+<!-- Cat Detail Tab -->
+<div class="tab-content" id="tab-detail">
+  <div id="detail-content"></div>
+</div>
+
+<button class="btn-add" id="btn-add" onclick="handleAddBtn()">+</button>
+
+<nav class="bottom-nav">
+  <button class="nav-item active" data-tab="home">
+    <span class="nav-icon">🏠</span>
+    <span class="nav-label">首页</span>
+  </button>
+  <button class="nav-item" data-tab="weight">
+    <span class="nav-icon">📊</span>
+    <span class="nav-label">体重</span>
+  </button>
+  <button class="nav-item" data-tab="vaccine">
+    <span class="nav-icon">💉</span>
+    <span class="nav-label">疫苗</span>
+  </button>
+  <button class="nav-item" data-tab="food">
+    <span class="nav-icon">🍖</span>
+    <span class="nav-label">猫粮</span>
+  </button>
+</nav>
+
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal" id="modal"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+// 🐱 猫咪管家 · Supabase 配置（独立版 - 需登录注册）
+// ═══════════════════════════════════════════════════════════════════
+// ！重要：替换成你自己的 Supabase 项目信息 ！
+// 在 supabase.com → 新建项目 → Settings → API → 复制下面两个值
+// ═══════════════════════════════════════════════════════════════════
+const SUPABASE_URL = 'https://rutzegdxmbghhxaeabeg.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ1dHplZ2R4bWJnaGh4YWVhYmVnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMzODUxMTEsImV4cCI6MjA5ODk2MTExMX0.Kol-1QTSk0PYnxlr9KyqCh9oTSUUWipClVRKpBqzexI';
+
+// Supabase 建表 SQL（在 Supabase SQL Editor 中执行一次）
+// 独立版：每张表带 user_id + RLS，每人只能看到自己的数据
+/* ──────────────────────────────────────────────────────────────
+CREATE TABLE cats (
+  id TEXT PRIMARY KEY,
+  user_id UUID REFERENCES auth.users NOT NULL DEFAULT auth.uid(),
+  name TEXT NOT NULL,
+  gender TEXT NOT NULL,
+  birthday TEXT NOT NULL,
+  colorIndex INTEGER DEFAULT 0,
+  createdAt TEXT
+);
+ALTER TABLE cats ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "用户管理自己的猫咪" ON cats
+  FOR ALL USING (auth.uid() = user_id);
+
+CREATE TABLE weights (
+  id TEXT PRIMARY KEY,
+  user_id UUID REFERENCES auth.users NOT NULL DEFAULT auth.uid(),
+  catId TEXT NOT NULL,
+  weight REAL NOT NULL,
+  date TEXT NOT NULL
+);
+ALTER TABLE weights ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "用户管理自己的体重记录" ON weights
+  FOR ALL USING (auth.uid() = user_id);
+
+CREATE TABLE vaccines (
+  id TEXT PRIMARY KEY,
+  user_id UUID REFERENCES auth.users NOT NULL DEFAULT auth.uid(),
+  catId TEXT NOT NULL,
+  name TEXT NOT NULL,
+  date TEXT NOT NULL,
+  nextDate TEXT DEFAULT '',
+  note TEXT DEFAULT ''
+);
+ALTER TABLE vaccines ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "用户管理自己的疫苗记录" ON vaccines
+  FOR ALL USING (auth.uid() = user_id);
+
+CREATE TABLE foods (
+  id TEXT PRIMARY KEY,
+  user_id UUID REFERENCES auth.users NOT NULL DEFAULT auth.uid(),
+  brand TEXT NOT NULL,
+  flavor TEXT DEFAULT '',
+  weight REAL NOT NULL,
+  price REAL,
+  openDate TEXT NOT NULL
+);
+ALTER TABLE foods ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "用户管理自己的猫粮记录" ON foods
+  FOR ALL USING (auth.uid() = user_id);
+
+CREATE TABLE records (
+  id TEXT PRIMARY KEY,
+  user_id UUID REFERENCES auth.users NOT NULL DEFAULT auth.uid(),
+  catId TEXT NOT NULL,
+  type TEXT NOT NULL,
+  date TEXT NOT NULL,
+  content TEXT DEFAULT ''
+);
+ALTER TABLE records ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "用户管理自己的档案记录" ON records
+  FOR ALL USING (auth.uid() = user_id);
+────────────────────────────────────────────────────────────── */
+
+// ═══════════════════════════════════════════════════════════════════
+// Auth 模块
+// ═══════════════════════════════════════════════════════════════════
+var _supabase = null;
+var _currentUser = null;
+
+function showAuthError(msg) {
+  var el = document.getElementById('auth-error');
+  el.textContent = msg;
+  el.classList.add('show');
+}
+function hideAuthError() {
+  document.getElementById('auth-error').classList.remove('show');
+}
+
+function showRegister() {
+  hideAuthError();
+  document.getElementById('auth-login').style.display = 'none';
+  document.getElementById('auth-register').style.display = 'block';
+}
+function showLogin() {
+  hideAuthError();
+  document.getElementById('auth-register').style.display = 'none';
+  document.getElementById('auth-login').style.display = 'block';
+}
+
+function handleLogin() {
+  hideAuthError();
+  var email = document.getElementById('login-email').value.trim();
+  var pwd = document.getElementById('login-password').value;
+  if (!email || !pwd) { showAuthError('请填写邮箱和密码'); return; }
+  showAuthLoading(true);
+  _supabase.auth.signInWithPassword({ email: email, password: pwd }).then(function(r) {
+    showAuthLoading(false);
+    if (r.error) { showAuthError(r.error.message); return; }
+    onAuthSuccess(r.data.user);
+  });
+}
+
+function handleRegister() {
+  hideAuthError();
+  var email = document.getElementById('reg-email').value.trim();
+  var pwd = document.getElementById('reg-password').value;
+  var confirm = document.getElementById('reg-confirm').value;
+  if (!email || !pwd || !confirm) { showAuthError('请填写所有字段'); return; }
+  if (pwd.length < 6) { showAuthError('密码至少6位'); return; }
+  if (pwd !== confirm) { showAuthError('两次密码不一致'); return; }
+  showAuthLoading(true);
+  _supabase.auth.signUp({ email: email, password: pwd }).then(function(r) {
+    showAuthLoading(false);
+    if (r.error) { showAuthError(r.error.message); return; }
+    showAuthError('注册成功！请检查邮箱确认链接，然后回来登录。');
+    showLogin();
+  });
+}
+
+function showAuthLoading(show) {
+  document.getElementById('auth-login').style.display = show ? 'none' : 'block';
+  document.getElementById('auth-register').style.display = 'none';
+}
+
+function onAuthSuccess(user) {
+  _currentUser = user;
+  document.getElementById('auth-page').classList.add('hidden');
+  document.getElementById('user-badge').style.display = 'flex';
+  document.getElementById('user-email').textContent = user.email;
+  startApp();
+}
+
+function showLogoutConfirm() {
+  showModal('<div class="modal-header"><span class="modal-title">账号</span><button class="modal-close" onclick="hideModal()">✕</button></div>' +
+    '<div style="padding:12px 0;text-align:center;">' +
+    '<p style="margin-bottom:16px;color:var(--text-light);">当前登录：' + _currentUser.email + '</p>' +
+    '<button class="btn-submit btn-danger" onclick="handleLogout()">退出登录</button></div>');
+}
+
+function handleLogout() {
+  _supabase.auth.signOut().then(function() {
+    hideModal();
+    _currentUser = null;
+    document.getElementById('auth-page').classList.remove('hidden');
+    document.getElementById('user-badge').style.display = 'none';
+    document.getElementById('login-email').value = '';
+    document.getElementById('login-password').value = '';
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// Supabase 数据层（独立版 — 需登录，RLS 自动隔离数据）
+// ═══════════════════════════════════════════════════════════════════
+var DB = { cats: null, weights: null, vaccines: null, foods: null, records: null };
+
+function initDB() {
+  var tables = ['cats', 'weights', 'vaccines', 'foods', 'records'];
+  tables.forEach(function(t) {
+    DB[t] = {
+      _cache: [],
+      get: function() { return this._cache; },
+      set: function(arr) {
+        this._cache = arr;
+        _saveToLocal(t, arr);
+        _syncToSupabase(t, arr);
+      },
+      _load: function(arr) { this._cache = arr; }
+    };
+  });
+  ['cats', 'weights', 'vaccines', 'foods', 'records'].forEach(function(t) {
+    try { DB[t]._load(JSON.parse(localStorage.getItem('cat_' + t)) || []); } catch(e) {}
+  });
+}
+
+function _saveToLocal(t, arr) {
+  localStorage.setItem('cat_' + t, JSON.stringify(arr));
+}
+
+function _syncToSupabase(table, arr) {
+  if (!_supabase) return;
+  // 全量替换：先清空再插入（RLS 自动限定到当前用户）
+  _supabase.from(table).delete().neq('id', '-').then(function() {
+    if (arr.length === 0) return;
+    _supabase.from(table).insert(arr).then(function(res) {
+      if (res.error) console.warn('Supabase sync error:', res.error);
+    });
+  });
+}
+
+function _loadFromSupabase(callback) {
+  var tables = ['cats', 'weights', 'vaccines', 'foods', 'records'];
+  var loaded = 0;
+  tables.forEach(function(t) {
+    _supabase.from(t).select('*').then(function(res) {
+      if (!res.error && res.data) {
+        DB[t]._load(res.data);
+        _saveToLocal(t, res.data);
+      }
+      loaded++;
+      if (loaded === tables.length && callback) callback();
+    }).catch(function() {
+      loaded++;
+      if (loaded === tables.length && callback) callback();
+    });
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// 启动
+// ═══════════════════════════════════════════════════════════════════
+(function init() {
+  if (SUPABASE_URL.indexOf('YOUR_PROJECT') >= 0) {
+    document.body.innerHTML =
+      '<div style="display:flex;align-items:center;justify-content:center;min-height:100vh;padding:40px;text-align:center;">' +
+      '<div style="max-width:400px;"><div style="font-size:48px;margin-bottom:16px;">🐱</div>' +
+      '<h2 style="margin-bottom:8px;">配置 Supabase</h2>' +
+      '<p style="color:#666;font-size:14px;line-height:1.8;text-align:left;">' +
+      '1. 打开此文件，找到 SUPABASE_URL 和 SUPABASE_ANON_KEY<br>' +
+      '2. 替换成你自己的 Supabase 项目信息<br>' +
+      '3. 在 SQL Editor 执行建表语句<br><br>' +
+      '<a href="https://supabase.com" target="_blank" style="color:#F4A261;font-weight:600;">→ 前往 supabase.com</a>' +
+      '</p></div></div>';
+    return;
+  }
+  _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  // 检查是否已有登录会话
+  _supabase.auth.getSession().then(function(r) {
+    if (r.data && r.data.session) {
+      onAuthSuccess(r.data.session.user);
+    } else {
+      document.getElementById('auth-page').classList.remove('hidden');
+    }
+  });
+})();
+
+function startApp() {
+  initDB();
+  _loadFromSupabase(function() { renderHome(); });
+}
+
+let currentTab = 'home';
+let currentFilter = { weight: 'all', vaccine: 'all' };
+let currentFoodPeriod = 'all';
+
+// ==================== Cat Avatar Generator ====================
+// 16 种常见猫猫颜色（黑/白/灰/橘/咖啡/重点色/虎斑/奶油/蓝色/丁香等）
+// 所有颜色硬编码在 SVG 内，独立于系统深色模式
+const CAT_COLORS = [
+  // 0. 纯黑
+  { bg: '#FFF7ED', body: '#1F1F1F', belly: '#2A2A2A', accent: '#FFC59B', eye: '#FFD580', name: '纯黑' },
+  // 1. 纯白
+  { bg: '#FFF7ED', body: '#FAFAFA', belly: '#F0F0F0', accent: '#FFB7B7', eye: '#7DD3FC', name: '纯白' },
+  // 2. 蓝猫（蓝灰）
+  { bg: '#F0F9FF', body: '#94A3B8', belly: '#CBD5E1', accent: '#FBCFE8', eye: '#FCD34D', name: '蓝猫' },
+  // 3. 橘猫
+  { bg: '#FFF7ED', body: '#FB923C', belly: '#FED7AA', accent: '#FF6B6B', eye: '#22C55E', name: '橘猫' },
+  // 4. 咖啡色（巧克力度）
+  { bg: '#FEF3C7', body: '#92400E', belly: '#B45309', accent: '#FCA5A5', eye: '#FCD34D', name: '巧克力' },
+  // 5. 灰色英短
+  { bg: '#F1F5F9', body: '#64748B', belly: '#94A3B8', accent: '#FBCFE8', eye: '#FCD34D', name: '蓝灰' },
+  // 6. 重点色（暹罗）
+  { bg: '#FDF4FF', body: '#F5F5F4', belly: '#FFFFFF', accent: '#A78BFA', eye: '#3B82F6', mask: '#4C1D95', name: '暹罗重点' },
+  // 7. 奶油色
+  { bg: '#FFFBEB', body: '#FDE68A', belly: '#FEF3C7', accent: '#FCA5A5', eye: '#F472B6', name: '奶油' },
+  // 8. 虎斑橘
+  { bg: '#FFF7ED', body: '#F97316', belly: '#FED7AA', accent: '#92400E', eye: '#22C55E', stripe: '#9A3412', name: '虎斑橘' },
+  // 9. 三花
+  { bg: '#FFF1F2', body: '#FAFAFA', belly: '#FFFFFF', accent: '#FB7185', eye: '#22C55E', patch1: '#1F1F1F', patch2: '#FB923C', name: '三花' },
+  // 10. 丁香色（淡紫灰）
+  { bg: '#FAF5FF', body: '#D8B4FE', belly: '#F3E8FF', accent: '#FBCFE8', eye: '#A78BFA', name: '丁香' },
+  // 11. 银色虎斑
+  { bg: '#F8FAFC', body: '#CBD5E1', belly: '#F1F5F9', accent: '#FCA5A5', eye: '#FCD34D', stripe: '#64748B', name: '银虎斑' },
+  // 12. 玳瑁色
+  { bg: '#FFF1F2', body: '#1F1F1F', belly: '#7C2D12', accent: '#FB7185', eye: '#FCD34D', patch1: '#FB923C', patch2: '#7C2D12', name: '玳瑁' },
+  // 13. 俄罗斯蓝
+  { bg: '#F0F9FF', body: '#64748B', belly: '#94A3B8', accent: '#FBCFE8', eye: '#22C55E', name: '俄蓝' },
+  // 14. 奶橘双色
+  { bg: '#FFF7ED', body: '#FED7AA', belly: '#FFFFFF', accent: '#FB923C', eye: '#22C55E', patch1: '#FB923C', name: '奶橘' },
+  // 15. 黑烟色
+  { bg: '#F5F5F4', body: '#1F1F1F', belly: '#52525B', accent: '#FFC59B', eye: '#FFD580', name: '黑烟' }
+];
+
+function generateCatAvatar(colorIndex, size) {
+  size = size || 80;
+  var c = CAT_COLORS[colorIndex % CAT_COLORS.length];
+
+  // 虎斑条纹（仅虎斑类颜色显示）
+  var stripes = '';
+  if (c.stripe) {
+    stripes =
+      '<path d="M 30 36 Q 35 32 40 36" stroke="' + c.stripe + '" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+      '<path d="M 60 36 Q 65 32 70 36" stroke="' + c.stripe + '" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+      '<path d="M 50 28 L 50 22" stroke="' + c.stripe + '" stroke-width="2" stroke-linecap="round"/>';
+  }
+  // 三花/玳瑁的色块
+  var patches = '';
+  if (c.patch1) {
+    patches =
+      '<ellipse cx="28" cy="55" rx="10" ry="12" fill="' + c.patch1 + '" opacity="0.85"/>' +
+      '<ellipse cx="72" cy="60" rx="9" ry="11" fill="' + (c.patch2 || c.patch1) + '" opacity="0.85"/>';
+  }
+  // 暹罗重点色的脸罩
+  var mask = '';
+  if (c.mask) {
+    mask =
+      '<path d="M 32 38 Q 50 35 68 38 Q 65 50 50 52 Q 35 50 32 38 Z" fill="' + c.mask + '" opacity="0.85"/>';
+  }
+
+  // 可爱的卡通猫猫：圆脸 + 大眼 + 腮红 + 微笑 + 三角耳
+  return '<svg viewBox="0 0 100 100" width="' + size + '" height="' + size + '" xmlns="http://www.w3.org/2000/svg">' +
+    // 背景圆（浅色固定，不受深色模式影响）
+    '<circle cx="50" cy="50" r="48" fill="' + c.bg + '"/>' +
+    // 三角耳朵（外）
+    '<polygon points="24,30 18,8 38,22" fill="' + c.body + '"/>' +
+    '<polygon points="76,30 82,8 62,22" fill="' + c.body + '"/>' +
+    // 三角耳朵（内粉）
+    '<polygon points="26,28 22,14 35,22" fill="' + c.accent + '" opacity="0.8"/>' +
+    '<polygon points="74,28 78,14 65,22" fill="' + c.accent + '" opacity="0.8"/>' +
+    // 脸（圆）
+    '<ellipse cx="50" cy="55" rx="28" ry="26" fill="' + c.body + '"/>' +
+    // 暹罗脸罩
+    mask +
+    // 三花/玳瑁色块
+    patches +
+    // 虎斑条纹
+    stripes +
+    // 脸颊浅色（让脸更立体）
+    '<ellipse cx="35" cy="60" rx="6" ry="4" fill="' + c.belly + '" opacity="0.5"/>' +
+    '<ellipse cx="65" cy="60" rx="6" ry="4" fill="' + c.belly + '" opacity="0.5"/>' +
+    // 腮红（圆）
+    '<circle cx="32" cy="60" r="4" fill="' + c.accent + '" opacity="0.55"/>' +
+    '<circle cx="68" cy="60" r="4" fill="' + c.accent + '" opacity="0.55"/>' +
+    // 大眼睛（白色底）
+    '<ellipse cx="40" cy="52" rx="5" ry="6" fill="white"/>' +
+    '<ellipse cx="60" cy="52" rx="5" ry="6" fill="white"/>' +
+    // 瞳孔（亮色，固定不变）
+    '<ellipse cx="40" cy="53" rx="2.5" ry="4.5" fill="' + c.eye + '"/>' +
+    '<ellipse cx="60" cy="53" rx="2.5" ry="4.5" fill="' + c.eye + '"/>' +
+    // 眼睛高光（小白点）
+    '<circle cx="41.5" cy="51" r="1.2" fill="white"/>' +
+    '<circle cx="61.5" cy="51" r="1.2" fill="white"/>' +
+    // 鼻子（小心形/三角）
+    '<path d="M 47 60 L 50 63 L 53 60 Q 50 57 47 60 Z" fill="' + c.accent + '"/>' +
+    // 嘴（微笑 w 形）
+    '<path d="M 50 63 Q 46 67 43 65" stroke="' + c.body + '" stroke-width="1.5" fill="none" stroke-linecap="round"/>' +
+    '<path d="M 50 63 Q 54 67 57 65" stroke="' + c.body + '" stroke-width="1.5" fill="none" stroke-linecap="round"/>' +
+    // 胡须
+    '<line x1="20" y1="58" x2="32" y2="60" stroke="' + c.body + '" stroke-width="0.8" stroke-linecap="round" opacity="0.6"/>' +
+    '<line x1="20" y1="62" x2="32" y2="62" stroke="' + c.body + '" stroke-width="0.8" stroke-linecap="round" opacity="0.6"/>' +
+    '<line x1="80" y1="58" x2="68" y2="60" stroke="' + c.body + '" stroke-width="0.8" stroke-linecap="round" opacity="0.6"/>' +
+    '<line x1="80" y1="62" x2="68" y2="62" stroke="' + c.body + '" stroke-width="0.8" stroke-linecap="round" opacity="0.6"/>' +
+    '</svg>';
+}
+
+// ==================== Utilities ====================
+let _toastTimer = null;
+function showToast(msg) {
+  var toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function() { toast.classList.remove('show'); }, 2000);
+}
+
+function formatDate(d) {
+  if (!d) return '';
+  var date = new Date(d);
+  return date.getFullYear() + '-' + String(date.getMonth()+1).padStart(2,'0') + '-' + String(date.getDate()).padStart(2,'0');
+}
+
+function todayStr() {
+  var d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+function calculateAge(birthday) {
+  if (!birthday) return '未知';
+  var birth = new Date(birthday);
+  var now = new Date();
+  var years = now.getFullYear() - birth.getFullYear();
+  var months = now.getMonth() - birth.getMonth();
+  if (months < 0) { years--; months += 12; }
+  if (years === 0) return months + '个月';
+  if (months === 0) return years + '岁';
+  return years + '岁' + months + '个月';
+}
+
+function generateId() {
+  return Date.now().toString(36) + Math.random().toString(36).substr(2);
+}
+
+function getCatName(catId) {
+  var cat = DB.cats.get().find(function(c) { return c.id === catId; });
+  return cat ? cat.name : '未知';
+}
+
+function getCatAvatar(catId, size) {
+  var cat = DB.cats.get().find(function(c) { return c.id === catId; });
+  if (!cat) return '<div class="record-avatar"></div>';
+  return '<div class="record-avatar">' + generateCatAvatar(cat.colorIndex || 0, size || 40) + '</div>';
+}
+
+function getCatAvatarSmall(catId) {
+  var cat = DB.cats.get().find(function(c) { return c.id === catId; });
+  if (!cat) return '<div class="timeline-avatar"></div>';
+  return '<div class="timeline-avatar">' + generateCatAvatar(cat.colorIndex || 0, 32) + '</div>';
+}
+
+// ==================== Export / Import ====================
+function exportData() {
+  var data = {
+    cats: DB.cats.get(),
+    weights: DB.weights.get(),
+    vaccines: DB.vaccines.get(),
+    foods: DB.foods.get(),
+    records: DB.records.get(),
+    exportTime: new Date().toISOString(),
+    version: '1.0'
+  };
+  var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = '猫咪管家备份_' + todayStr() + '.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast('数据已导出！');
+}
+
+function showImportModal() {
+  showModal('<div class="modal-header"><span class="modal-title">导入数据</span><button class="modal-close" onclick="hideModal()">✕</button></div>' +
+    '<div style="padding:20px 0;text-align:center;">' +
+    '<p style="margin-bottom:20px;color:var(--text-light);">选择之前导出的 JSON 备份文件<br>导入会覆盖当前所有数据</p>' +
+    '<button class="btn-submit" onclick="document.getElementById(\'import-file\').click();hideModal();">选择文件</button>' +    '</div>');
+}
+
+function importData(input) {
+  var file = input.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      var data = JSON.parse(e.target.result);
+      if (data.cats) DB.cats.set(data.cats);
+      if (data.weights) DB.weights.set(data.weights);
+      if (data.vaccines) DB.vaccines.set(data.vaccines);
+      if (data.foods) DB.foods.set(data.foods);
+      if (data.records) DB.records.set(data.records);
+      showToast('导入成功！');
+      renderHome();
+    } catch (err) {
+      showToast('文件格式错误');
+    }
+  };
+  reader.readAsText(file);
+  input.value = '';
+}
+
+// ==================== Navigation ====================
+document.querySelectorAll('.nav-item').forEach(function(item) {
+  item.addEventListener('click', function() {
+    switchTab(item.dataset.tab);
+  });
+});
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-content').forEach(function(t) { t.classList.remove('active'); });
+  document.querySelectorAll('.nav-item').forEach(function(n) { n.classList.remove('active'); });
+  var tabEl = document.getElementById('tab-' + tab);
+  if (tabEl) tabEl.classList.add('active');
+  var navEl = document.querySelector('.nav-item[data-tab="' + tab + '"]');
+  if (navEl) navEl.classList.add('active');
+  updateAddBtn(tab);
+  if (tab === 'home') renderHome();
+  if (tab === 'weight') renderWeight();
+  if (tab === 'vaccine') renderVaccine();
+  if (tab === 'food') renderFood();
+}
+
+function handleAddBtn() {
+  if (currentTab === 'detail') {
+    switchTab('home');
+  } else {
+    showAddModal();
+  }
+}
+
+function updateAddBtn(tab) {
+  var btn = document.getElementById('btn-add');
+  if (tab === 'detail') {
+    btn.textContent = '←';
+    btn.classList.add('btn-back');
+    btn.style.display = 'flex';
+  } else {
+    btn.textContent = '+';
+    btn.classList.remove('btn-back');
+    btn.style.display = 'flex';
+  }
+}
+
+// ==================== Modal ====================
+function showModal(html) {
+  document.getElementById('modal').innerHTML = html;
+  document.getElementById('modal-overlay').classList.add('active');
+}
+function hideModal() {
+  document.getElementById('modal-overlay').classList.remove('active');
+}
+document.getElementById('modal-overlay').addEventListener('click', function(e) {
+  if (e.target.id === 'modal-overlay') hideModal();
+});
+
+// ==================== Home ====================
+function renderHome() {
+  var cats = DB.cats.get();
+  var vaccines = DB.vaccines.get();
+  var foods = DB.foods.get();
+  document.getElementById('stat-count').textContent = cats.length;
+  document.getElementById('stat-vaccine').textContent = vaccines.length;
+  document.getElementById('stat-food').textContent = foods.length;
+
+  // Vaccine reminder
+  renderVaccineReminder(cats, vaccines);
+
+  var container = document.getElementById('cat-list');
+  if (cats.length === 0) {
+    container.innerHTML = '<div class="empty-state"><div class="icon">🐱</div><p>还没有添加猫咪哦<br>点击右下角按钮添加第一只喵~</p></div>';
+    return;
+  }
+  container.innerHTML = '<div class="cat-grid">' + cats.map(function(cat) {
+    var weights = DB.weights.get().filter(function(w) { return w.catId === cat.id; }).sort(function(a,b) { return new Date(b.date) - new Date(a.date); });
+    var latestWeight = weights[0];
+    return '<div class="cat-card" onclick="showCatDetail(\'' + cat.id + '\')">' +
+      '<div class="gender-badge gender-' + cat.gender + '">' + (cat.gender === 'male' ? '♂' : '♀') + '</div>' +
+      '<div class="cat-avatar">' + generateCatAvatar(cat.colorIndex || 0) + '</div>' +
+      '<div class="cat-name">' + cat.name + '</div>' +
+      '<div class="cat-info">' + calculateAge(cat.birthday) + '</div>' +
+      (latestWeight ? '<div class="cat-weight">' + latestWeight.weight + ' kg</div>' : '') +
+      '</div>';
+  }).join('') + '</div>';
+}
+
+function renderVaccineReminder(cats, vaccines) {
+  var reminderEl = document.getElementById('vaccine-reminder');
+  if (!reminderEl) return;
+
+  var now = new Date();
+  now.setHours(0, 0, 0, 0);
+  var tenDaysLater = new Date(now);
+  tenDaysLater.setDate(tenDaysLater.getDate() + 10);
+
+  // Find cats with upcoming or overdue vaccines
+  var reminders = [];
+  cats.forEach(function(cat) {
+    var catVaccines = vaccines.filter(function(v) { return v.catId === cat.id && v.nextDate; });
+    if (catVaccines.length === 0) return;
+    // Get the latest nextDate for this cat
+    var latest = catVaccines.sort(function(a, b) { return new Date(b.nextDate) - new Date(a.nextDate); })[0];
+    var nextDate = new Date(latest.nextDate);
+    nextDate.setHours(0, 0, 0, 0);
+
+    if (nextDate <= tenDaysLater) {
+      var diffDays = Math.round((nextDate - now) / 86400000);
+      reminders.push({
+        cat: cat,
+        vaccineName: latest.name,
+        nextDate: latest.nextDate,
+        diffDays: diffDays,
+        isOverdue: diffDays < 0
+      });
+    }
+  });
+
+  if (reminders.length === 0) {
+    reminderEl.innerHTML = '';
+    return;
+  }
+
+  // Sort: overdue first, then by date
+  reminders.sort(function(a, b) { return a.diffDays - b.diffDays; });
+
+  var html = '<div class="reminder-banner">' +
+    '<div class="reminder-title">💉 疫苗提醒（' + reminders.length + '只猫咪）</div>' +
+    '<div class="reminder-list">' + reminders.map(function(r) {
+      var dateText, badgeClass, badgeText;
+      if (r.diffDays < 0) {
+        dateText = '已于 ' + formatDate(r.nextDate) + ' 到期';
+        badgeClass = 'due';
+        badgeText = '已逾期' + Math.abs(r.diffDays) + '天';
+      } else if (r.diffDays === 0) {
+        dateText = '今天到期';
+        badgeClass = 'due';
+        badgeText = '今天';
+      } else {
+        dateText = formatDate(r.nextDate) + ' 到期';
+        badgeClass = 'soon';
+        badgeText = '还剩' + r.diffDays + '天';
+      }
+      return '<div class="reminder-item">' +
+        '<div class="reminder-avatar">' + generateCatAvatar(r.cat.colorIndex || 0, 28) + '</div>' +
+        '<div class="reminder-text">' +
+          '<div class="reminder-name">' + r.cat.name + ' · ' + r.vaccineName + '</div>' +
+          '<div class="reminder-date">' + dateText + '</div>' +
+        '</div>' +
+        '<span class="reminder-urgent ' + badgeClass + '">' + badgeText + '</span>' +
+      '</div>';
+    }).join('') + '</div></div>';
+
+  reminderEl.innerHTML = html;
+}
+
+// ==================== Add Modal ====================
+function showAddModal() {
+  var forms = {
+    home: { title: '添加猫咪', form: catForm() },
+    weight: { title: '记录体重', form: weightForm() },
+    vaccine: { title: '记录疫苗', form: vaccineForm() },
+    food: { title: '记录猫粮', form: foodForm() }
+  };
+  var f = forms[currentTab] || forms.home;
+  showModal('<div class="modal-header"><span class="modal-title">' + f.title + '</span><button class="modal-close" onclick="hideModal()">✕</button></div>' + f.form);
+}
+
+function catForm(cat) {
+  cat = cat || {};
+  var isEdit = !!cat.id;
+  var selectedIdx = cat.colorIndex || 0;
+  return '<form onsubmit="saveCat(event, \'' + (cat.id || '') + '\')">' +
+    '<div class="form-group"><label class="form-label">名字 *</label><input type="text" class="form-input" name="name" value="' + (cat.name || '') + '" required placeholder="给猫咪起个名字"></div>' +
+    '<div class="form-row"><div class="form-group"><label class="form-label">性别 *</label><select class="form-select" name="gender" required><option value="male" ' + (cat.gender === 'male' ? 'selected' : '') + '>公 ♂</option><option value="female" ' + (cat.gender === 'female' ? 'selected' : '') + '>母 ♀</option></select></div>' +
+    '<div class="form-group"><label class="form-label">生日 *</label><input type="date" class="form-input" name="birthday" value="' + (cat.birthday || '') + '" required></div></div>' +
+    '<div class="form-group"><label class="form-label">选择头像</label>' +
+    '<div class="cat-color-preview" id="cat-color-preview">' + generateCatAvatar(selectedIdx, 80) + '</div>' +
+    '<div class="color-picker">' +
+    CAT_COLORS.map(function(c, i) {
+      return '<div class="color-option ' + (selectedIdx === i ? 'selected' : '') + '" onclick="selectColor(this, ' + i + ')" title="' + c.name + '">' +
+        generateCatAvatar(i, 40) +
+      '</div>';
+    }).join('') +
+    '</div><input type="hidden" name="colorIndex" value="' + selectedIdx + '"></div>' +
+    '<button type="submit" class="btn-submit">' + (isEdit ? '保存' : '添加猫咪') + '</button></form>';
+}
+
+function selectColor(el, index) {
+  document.querySelectorAll('.color-option').forEach(function(o) { o.classList.remove('selected'); });
+  el.classList.add('selected');
+  el.closest('form').querySelector('[name="colorIndex"]').value = index;
+  // 更新上方大预览
+  var preview = el.closest('form').querySelector('#cat-color-preview');
+  if (preview) preview.innerHTML = generateCatAvatar(index, 80);
+}
+
+function weightForm(weight) {
+  weight = weight || {};
+  var isEdit = !!weight.id;
+  var cats = DB.cats.get();
+  if (cats.length === 0) return '<p style="text-align:center;color:var(--text-light)">请先添加猫咪</p>';
+  return '<form onsubmit="saveWeight(event)">' +
+    '<input type="hidden" name="editId" value="' + (weight.id || '') + '">' +
+    '<div class="form-group"><label class="form-label">选择猫咪 *</label><select class="form-select" name="catId" required>' + cats.map(function(c) { return '<option value="' + c.id + '" ' + (c.id === weight.catId ? 'selected' : '') + '>' + c.name + '</option>'; }).join('') + '</select></div>' +
+    '<div class="form-row"><div class="form-group"><label class="form-label">体重 (kg) *</label><input type="number" class="form-input" name="weight" step="0.01" required placeholder="例如：4.5" value="' + (weight.weight || '') + '"></div>' +
+    '<div class="form-group"><label class="form-label">日期 *</label><input type="date" class="form-input" name="date" value="' + (weight.date || todayStr()) + '" required></div></div>' +
+    '<button type="submit" class="btn-submit">' + (isEdit ? '保存修改' : '记录体重') + '</button></form>';
+}
+
+function vaccineForm(vaccine) {
+  vaccine = vaccine || {};
+  var isEdit = !!vaccine.id;
+  var cats = DB.cats.get();
+  if (cats.length === 0) return '<p style="text-align:center;color:var(--text-light)">请先添加猫咪</p>';
+  return '<form onsubmit="saveVaccine(event)">' +
+    '<input type="hidden" name="editId" value="' + (vaccine.id || '') + '">' +
+    '<div class="form-group"><label class="form-label">选择猫咪 *</label><select class="form-select" name="catId" required>' + cats.map(function(c) { return '<option value="' + c.id + '" ' + (c.id === vaccine.catId ? 'selected' : '') + '>' + c.name + '</option>'; }).join('') + '</select></div>' +
+    '<div class="form-group"><label class="form-label">疫苗名称 *</label><input type="text" class="form-input" name="name" required placeholder="例如：猫三联、狂犬疫苗" value="' + (vaccine.name || '') + '"></div>' +
+    '<div class="form-row"><div class="form-group"><label class="form-label">接种日期 *</label><input type="date" class="form-input" name="date" value="' + (vaccine.date || todayStr()) + '" required></div>' +
+    '<div class="form-group"><label class="form-label">下次接种</label><input type="date" class="form-input" name="nextDate" placeholder="选填" value="' + (vaccine.nextDate || '') + '"></div></div>' +
+    '<div class="form-group"><label class="form-label">备注</label><input type="text" class="form-input" name="note" placeholder="例如：反应正常、轻微嗜睡" value="' + (vaccine.note || '') + '"></div>' +
+    '<button type="submit" class="btn-submit">' + (isEdit ? '保存修改' : '记录疫苗') + '</button></form>';
+}
+
+function foodForm(food) {
+  food = food || {};
+  var isEdit = !!food.id;
+  return '<form onsubmit="saveFood(event)">' +
+    '<input type="hidden" name="editId" value="' + (food.id || '') + '">' +
+    '<div class="form-group"><label class="form-label">猫粮品牌 *</label><input type="text" class="form-input" name="brand" required placeholder="例如：渴望、爱肯拿" value="' + (food.brand || '') + '"></div>' +
+    '<div class="form-group"><label class="form-label">具体型号/口味</label><input type="text" class="form-input" name="flavor" placeholder="例如：鸡肉味、六种鱼" value="' + (food.flavor || '') + '"></div>' +
+    '<div class="form-row"><div class="form-group"><label class="form-label">规格 (kg) *</label><input type="number" class="form-input" name="weight" step="0.1" required placeholder="例如：5.4" value="' + (food.weight || '') + '"></div>' +
+    '<div class="form-group"><label class="form-label">价格 (¥)</label><input type="number" class="form-input" name="price" step="0.01" placeholder="选填" value="' + (food.price || '') + '"></div></div>' +
+    '<div class="form-group"><label class="form-label">开包日期 *</label><input type="date" class="form-input" name="openDate" value="' + (food.openDate || todayStr()) + '" required></div>' +
+    '<button type="submit" class="btn-submit">' + (isEdit ? '保存修改' : '记录开包') + '</button></form>';
+}
+
+function recordForm(catId) {
+  var cats = DB.cats.get();
+  if (cats.length === 0) return '<p style="text-align:center;color:var(--text-light)">请先添加猫咪</p>';
+  return '<form onsubmit="saveRecord(event)">' +
+    '<div class="form-group"><label class="form-label">选择猫咪 *</label><select class="form-select" name="catId" required>' + cats.map(function(c) { return '<option value="' + c.id + '" ' + (c.id === catId ? 'selected' : '') + '>' + c.name + '</option>'; }).join('') + '</select></div>' +
+    '<div class="form-group"><label class="form-label">事件类型 *</label><select class="form-select" name="type" required>' +
+    '<option value="看医生">🏥 看医生</option>' +
+    '<option value="注意事项">⚠️ 注意事项</option>' +
+    '<option value="绝育/手术">🔪 绝育/手术</option>' +
+    '<option value="洗澡美容">🛁 洗澡美容</option>' +
+    '<option value="驱虫">💊 驱虫</option>' +
+    '<option value="其他">📝 其他</option>' +
+    '</select></div>' +
+    '<div class="form-group"><label class="form-label">日期 *</label><input type="date" class="form-input" name="date" value="' + todayStr() + '" required></div>' +
+    '<div class="form-group"><label class="form-label">详细记录 *</label><textarea class="form-textarea" name="content" required placeholder="例如：今天带去医院看了皮肤病，医生开了药..."></textarea></div>' +
+    '<button type="submit" class="btn-submit">保存记录</button></form>';
+}
+
+// ==================== Save Functions ====================
+function saveCat(e, id) {
+  e.preventDefault();
+  var form = e.target;
+  var cats = DB.cats.get();
+  var data = {
+    id: id || generateId(),
+    name: form.name.value,
+    gender: form.gender.value,
+    birthday: form.birthday.value,
+    colorIndex: parseInt(form.colorIndex.value) || 0,
+    createdAt: id ? (cats.find(function(c) { return c.id === id; })?.createdAt || new Date().toISOString()) : new Date().toISOString()
+  };
+  if (id) {
+    var idx = cats.findIndex(function(c) { return c.id === id; });
+    if (idx >= 0) cats[idx] = data;
+  } else {
+    cats.push(data);
+  }
+  DB.cats.set(cats);
+  hideModal();
+  showToast(id ? '已保存' : '添加成功！');
+  if (currentTab === 'detail' && id) {
+    showCatDetail(currentCat);
+  } else {
+    renderHome();
+  }
+}
+
+function saveWeight(e) {
+  e.preventDefault();
+  var form = e.target;
+  var weights = DB.weights.get();
+  var editId = form.editId.value;
+  var data = { catId: form.catId.value, weight: parseFloat(form.weight.value), date: form.date.value };
+  if (editId) {
+    var idx = weights.findIndex(function(w) { return w.id === editId; });
+    if (idx >= 0) { weights[idx] = Object.assign(weights[idx], data); }
+  } else {
+    data.id = generateId();
+    weights.push(data);
+  }
+  DB.weights.set(weights.sort(function(a,b) { return new Date(a.date) - new Date(b.date); }));
+  hideModal();
+  showToast(editId ? '已修改' : '体重记录成功！');
+  renderWeight();
+}
+
+function saveVaccine(e) {
+  e.preventDefault();
+  var form = e.target;
+  var vaccines = DB.vaccines.get();
+  var editId = form.editId.value;
+  var data = { catId: form.catId.value, name: form.name.value, date: form.date.value, nextDate: form.nextDate.value, note: form.note.value };
+  if (editId) {
+    var idx = vaccines.findIndex(function(v) { return v.id === editId; });
+    if (idx >= 0) { vaccines[idx] = Object.assign(vaccines[idx], data); }
+  } else {
+    data.id = generateId();
+    vaccines.push(data);
+  }
+  DB.vaccines.set(vaccines.sort(function(a,b) { return new Date(b.date) - new Date(a.date); }));
+  hideModal();
+  showToast(editId ? '已修改' : '疫苗记录成功！');
+  renderVaccine();
+}
+
+function saveFood(e) {
+  e.preventDefault();
+  var form = e.target;
+  var foods = DB.foods.get();
+  var editId = form.editId.value;
+  var data = { brand: form.brand.value, flavor: form.flavor.value, weight: parseFloat(form.weight.value), price: form.price.value ? parseFloat(form.price.value) : null, openDate: form.openDate.value };
+  if (editId) {
+    var idx = foods.findIndex(function(f) { return f.id === editId; });
+    if (idx >= 0) { foods[idx] = Object.assign(foods[idx], data); }
+  } else {
+    data.id = generateId();
+    foods.push(data);
+  }
+  DB.foods.set(foods.sort(function(a,b) { return new Date(b.openDate) - new Date(a.openDate); }));
+  hideModal();
+  showToast(editId ? '已修改' : '猫粮记录成功！');
+  renderFood();
+}
+
+function saveRecord(e) {
+  e.preventDefault();
+  var form = e.target;
+  var records = DB.records.get();
+  records.push({ id: generateId(), catId: form.catId.value, type: form.type.value, date: form.date.value, content: form.content.value });
+  DB.records.set(records.sort(function(a,b) { return new Date(b.date) - new Date(a.date); }));
+  hideModal();
+  showToast('档案记录成功！');
+  if (currentTab === 'detail' && currentCat === form.catId.value) {
+    showCatDetail(currentCat);
+  }
+}
+
+// ==================== Cat Detail ====================
+function showCatDetail(catId) {
+  currentCat = catId;
+  currentTab = 'detail';
+  var cat = DB.cats.get().find(function(c) { return c.id === catId; });
+  if (!cat) return;
+  var weights = DB.weights.get().filter(function(w) { return w.catId === catId; }).sort(function(a,b) { return new Date(a.date) - new Date(b.date); });
+  var vaccines = DB.vaccines.get().filter(function(v) { return v.catId === catId; }).sort(function(a,b) { return new Date(b.date) - new Date(a.date); });
+  var records = DB.records.get().filter(function(r) { return r.catId === catId; }).sort(function(a,b) { return new Date(b.date) - new Date(a.date); });
+
+  document.querySelectorAll('.tab-content').forEach(function(t) { t.classList.remove('active'); });
+  document.getElementById('tab-detail').classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(function(n) { n.classList.remove('active'); });
+  updateAddBtn('detail');
+
+  var html = '<div style="text-align:center;margin-bottom:12px;"><button class="btn-icon" onclick="switchTab(\'home\')" style="margin:0 auto;display:inline-flex;font-size:14px;padding:0 12px;width:auto;">← 返回首页</button></div>' +
+    '<div class="detail-header">' +
+    '<div class="detail-avatar">' + generateCatAvatar(cat.colorIndex || 0, 100) + '</div>' +
+    '<div class="detail-name">' + cat.name + ' ' + (cat.gender === 'male' ? '♂' : '♀') + '</div>' +
+    '<div class="detail-meta">' + calculateAge(cat.birthday) + '</div>' +
+    '</div>' +
+    '<div class="card"><div class="card-title"><span class="icon">📊</span>体重趋势</div>';
+
+  if (weights.length > 1) {
+    html += '<canvas class="chart-canvas" id="weight-chart"></canvas>';
+  } else if (weights.length === 1) {
+    html += '<p style="text-align:center;color:var(--text-light)">已记录 ' + weights[0].weight + ' kg，再记录一次即可看到趋势图</p>';
+  } else {
+    html += '<p style="text-align:center;color:var(--text-light)">暂无体重记录</p>';
+  }
+  html += '</div>';
+
+  html += '<div class="card"><div class="card-title"><span class="icon">💉</span>疫苗记录</div>';
+  if (vaccines.length > 0) {
+    html += '<div class="timeline">' + vaccines.map(function(v) {
+      return '<div class="timeline-item"><div class="timeline-dot"></div><div class="timeline-content">' +
+        '<div class="timeline-date">' + formatDate(v.date) + (v.nextDate ? ' · 下次: ' + formatDate(v.nextDate) : '') + '</div>' +
+        '<div class="timeline-title">' + v.name + '</div>' +
+        (v.note ? '<div style="font-size:12px;color:var(--text-light);margin-top:4px;">' + v.note + '</div>' : '') +
+        '</div></div>';
+    }).join('') + '</div>';
+  } else {
+    html += '<p style="text-align:center;color:var(--text-light)">暂无疫苗记录</p>';
+  }
+  html += '</div>';
+
+  // Cat Records (档案)
+  html += '<div class="card"><div class="card-title"><span class="icon">📋</span>猫咪档案' +
+    '<button class="btn-icon" onclick="showRecordForm(\'' + catId + '\')" style="margin-left:auto;font-size:18px;background:var(--primary-light);">+</button></div>';
+  if (records.length > 0) {
+    html += '<div class="timeline">' + records.map(function(r) {
+      var typeColors = { '看医生': '#E74C3C', '注意事项': '#F39C12', '绝育/手术': '#9B59B6', '洗澡美容': '#3498DB', '驱虫': '#2ECC71', '其他': '#95A5A6' };
+      var color = typeColors[r.type] || '#95A5A6';
+      return '<div class="timeline-item">' +
+        '<div class="timeline-dot" style="background:' + color + ';box-shadow:0 0 0 2px ' + color + '"></div>' +
+        '<div class="timeline-content">' +
+        '<div class="timeline-date">' + formatDate(r.date) + ' · <span style="color:' + color + '">' + r.type + '</span></div>' +
+        '<div style="font-size:14px;margin-top:4px;line-height:1.5;">' + r.content.replace(/\n/g, '<br>') + '</div>' +
+        '<div class="timeline-delete-row"><button class="btn-delete" onclick="deleteRecord(\'' + r.id + '\')">🗑️ 删除</button></div>' +
+        '</div></div>';
+    }).join('') + '</div>';
+  } else {
+    html += '<p style="text-align:center;color:var(--text-light)">暂无档案记录<br>点击右上角 + 添加</p>';
+  }
+  html += '</div>';
+
+  html += '<div style="display:flex;gap:12px;margin-top:20px;">' +
+    '<button class="btn-submit" onclick="editCat(\'' + catId + '\')">✏️ 编辑信息</button>' +
+    '<button class="btn-submit btn-danger" onclick="confirmDeleteCat(\'' + catId + '\')">🗑️ 删除</button></div>';
+
+  document.getElementById('detail-content').innerHTML = html;
+  if (weights.length > 1) {
+    setTimeout(function() { drawWeightChart('weight-chart', weights); }, 100);
+  }
+}
+
+function showRecordForm(catId) {
+  showModal('<div class="modal-header"><span class="modal-title">添加档案记录</span><button class="modal-close" onclick="hideModal()">✕</button></div>' + recordForm(catId));
+}
+
+function deleteRecord(id) {
+  if (!confirm('确定删除这条档案记录？')) return;
+  DB.records.set(DB.records.get().filter(function(r) { return r.id !== id; }));
+  showToast('已删除');
+  if (currentCat) showCatDetail(currentCat);
+}
+
+function editCat(catId) {
+  var cat = DB.cats.get().find(function(c) { return c.id === catId; });
+  if (!cat) return;
+  showModal('<div class="modal-header"><span class="modal-title">编辑猫咪信息</span><button class="modal-close" onclick="hideModal()">✕</button></div>' + catForm(cat));
+}
+
+function confirmDeleteCat(catId) {
+  showModal('<div class="delete-confirm"><p>确定要删除这只猫咪的所有记录吗？<br>此操作不可撤销</p><div class="btn-group"><button class="btn-submit btn-secondary" onclick="hideModal()">取消</button><button class="btn-submit btn-danger" onclick="deleteCat(\'' + catId + '\')">确认删除</button></div></div>');
+}
+
+function deleteCat(catId) {
+  DB.cats.set(DB.cats.get().filter(function(c) { return c.id !== catId; }));
+  DB.weights.set(DB.weights.get().filter(function(w) { return w.catId !== catId; }));
+  DB.vaccines.set(DB.vaccines.get().filter(function(v) { return v.catId !== catId; }));
+  DB.records.set(DB.records.get().filter(function(r) { return r.catId !== catId; }));
+  hideModal();
+  showToast('已删除');
+  switchTab('home');
+}
+
+// ==================== Weight Chart ====================
+function drawWeightChart(canvasId, weights) {
+  var canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  var ctx = canvas.getContext('2d');
+  var dpr = window.devicePixelRatio || 1;
+  var rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.scale(dpr, dpr);
+
+  var w = rect.width, h = rect.height;
+  var pad = { top: 30, right: 20, bottom: 40, left: 50 };
+  var cw = w - pad.left - pad.right;
+  var ch = h - pad.top - pad.bottom;
+
+  var minW = Math.min.apply(null, weights.map(function(x) { return x.weight; })) - 0.5;
+  var maxW = Math.max.apply(null, weights.map(function(x) { return x.weight; })) + 0.5;
+  if (maxW - minW < 1) { minW -= 0.5; maxW += 0.5; }
+
+  ctx.clearRect(0, 0, w, h);
+
+  ctx.strokeStyle = '#FFE4C4';
+  ctx.lineWidth = 1;
+  for (var i = 0; i <= 5; i++) {
+    var y = pad.top + (ch / 5) * i;
+    ctx.beginPath();
+    ctx.moveTo(pad.left, y);
+    ctx.lineTo(pad.left + cw, y);
+    ctx.stroke();
+    var val = maxW - (maxW - minW) / 5 * i;
+    ctx.fillStyle = '#636E72';
+    ctx.font = '11px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(val.toFixed(1) + 'kg', pad.left - 8, y + 4);
+  }
+
+  ctx.strokeStyle = '#F4A261';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  weights.forEach(function(p, i) {
+    var x = pad.left + (cw / (weights.length - 1)) * i;
+    var y = pad.top + ch - ((p.weight - minW) / (maxW - minW)) * ch;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  var lastX = pad.left + cw;
+  var lastY = pad.top + ch - ((weights[weights.length-1].weight - minW) / (maxW - minW)) * ch;
+  ctx.lineTo(lastX, pad.top + ch);
+  ctx.lineTo(pad.left, pad.top + ch);
+  ctx.closePath();
+  var grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + ch);
+  grad.addColorStop(0, 'rgba(244,162,97,0.2)');
+  grad.addColorStop(1, 'rgba(244,162,97,0)');
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  weights.forEach(function(p, i) {
+    var x = pad.left + (cw / (weights.length - 1)) * i;
+    var y = pad.top + ch - ((p.weight - minW) / (maxW - minW)) * ch;
+    ctx.fillStyle = '#E76F51';
+    ctx.beginPath();
+    ctx.arc(x, y, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'white';
+    ctx.beginPath();
+    ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#636E72';
+    ctx.font = '10px sans-serif';
+    ctx.textAlign = 'center';
+    var d = new Date(p.date);
+    var label = (d.getMonth() + 1) + '/' + d.getDate();
+    ctx.fillText(label, x, pad.top + ch + 18);
+  });
+}
+
+// ==================== Weight Page ====================
+function renderWeight() {
+  var cats = DB.cats.get();
+  var filterContainer = document.getElementById('weight-filter');
+  filterContainer.innerHTML = '<button class="filter-tab ' + (currentFilter.weight === 'all' ? 'active' : '') + '" onclick="setWeightFilter(\'all\')">全部</button>' +
+    cats.map(function(c) {
+      return '<button class="filter-tab ' + (currentFilter.weight === c.id ? 'active' : '') + '" onclick="setWeightFilter(\'' + c.id + '\')"><span class="filter-avatar">' + generateCatAvatar(c.colorIndex || 0, 22) + '</span>' + c.name + '</button>';
+    }).join('');
+
+  var allWeights = DB.weights.get();
+  var filtered = currentFilter.weight === 'all' ? allWeights : allWeights.filter(function(w) { return w.catId === currentFilter.weight; });
+  filtered = filtered.sort(function(a,b) { return new Date(b.date) - new Date(a.date); });
+
+  var container = document.getElementById('weight-content');
+  if (filtered.length === 0) {
+    container.innerHTML = '<div class="empty-state"><div class="icon">📊</div><p>还没有体重记录</p></div>';
+    return;
+  }
+
+  var chartHtml = '';
+  if (currentFilter.weight !== 'all') {
+    var catWeights = filtered.slice().sort(function(a,b) { return new Date(a.date) - new Date(b.date); });
+    if (catWeights.length > 1) {
+      chartHtml = '<div class="chart-container"><canvas class="chart-canvas" id="weight-page-chart"></canvas></div>';
+    }
+  }
+
+  var listHtml = '<div class="card">' + filtered.map(function(w) {
+    return '<div class="record-item">' +
+      '<div class="record-info">' + getCatAvatar(w.catId, 40) +
+        '<div class="record-text"><h4>' + getCatName(w.catId) + '</h4><p>' + formatDate(w.date) + '</p></div>' +
+      '</div>' +
+      '<div class="record-value">' + w.weight + ' kg</div>' +
+      '<div class="record-actions"><button class="btn-icon" onclick="editWeight(\'' + w.id + '\')">✏️</button><button class="btn-icon" onclick="deleteWeight(\'' + w.id + '\')">🗑️</button></div>' +
+      '</div>';
+  }).join('') + '</div>';
+
+  container.innerHTML = chartHtml + listHtml;
+  if (chartHtml) {
+    setTimeout(function() { drawWeightChart('weight-page-chart', filtered.slice().sort(function(a,b) { return new Date(a.date) - new Date(b.date); })); }, 100);
+  }
+}
+
+function setWeightFilter(catId) {
+  currentFilter.weight = catId;
+  renderWeight();
+}
+
+function editWeight(id) {
+  var weight = DB.weights.get().find(function(w) { return w.id === id; });
+  if (!weight) return;
+  showModal('<div class="modal-header"><span class="modal-title">编辑体重记录</span><button class="modal-close" onclick="hideModal()">✕</button></div>' + weightForm(weight));
+}
+
+function deleteWeight(id) {
+  if (!confirm('确定删除这条体重记录？')) return;
+  DB.weights.set(DB.weights.get().filter(function(w) { return w.id !== id; }));
+  showToast('已删除');
+  renderWeight();
+}
+
+// ==================== Vaccine Page ====================
+function renderVaccine() {
+  var cats = DB.cats.get();
+  var filterContainer = document.getElementById('vaccine-filter');
+  filterContainer.innerHTML = '<button class="filter-tab ' + (currentFilter.vaccine === 'all' ? 'active' : '') + '" onclick="setVaccineFilter(\'all\')">全部</button>' +
+    cats.map(function(c) {
+      return '<button class="filter-tab ' + (currentFilter.vaccine === c.id ? 'active' : '') + '" onclick="setVaccineFilter(\'' + c.id + '\')"><span class="filter-avatar">' + generateCatAvatar(c.colorIndex || 0, 22) + '</span>' + c.name + '</button>';
+    }).join('');
+
+  var allVaccines = DB.vaccines.get();
+  var filtered = currentFilter.vaccine === 'all' ? allVaccines : allVaccines.filter(function(v) { return v.catId === currentFilter.vaccine; });
+  filtered = filtered.sort(function(a,b) { return new Date(b.date) - new Date(a.date); });
+
+  var container = document.getElementById('vaccine-content');
+  if (filtered.length === 0) {
+    container.innerHTML = '<div class="empty-state"><div class="icon">💉</div><p>还没有疫苗记录</p></div>';
+    return;
+  }
+
+  container.innerHTML = '<div class="card">' + filtered.map(function(v) {
+    var nextText = v.nextDate ? ' · 下次 ' + formatDate(v.nextDate) : '';
+    return '<div class="record-item">' +
+      '<div class="record-info">' + getCatAvatar(v.catId, 40) +
+        '<div class="record-text"><h4>' + v.name + '</h4>' +
+        '<p>' + getCatName(v.catId) + ' · ' + formatDate(v.date) + nextText + '</p>' +
+        (v.note ? '<p style="margin-top:2px;">' + v.note + '</p>' : '') +
+        '</div>' +
+      '</div>' +
+      '<div class="record-actions"><button class="btn-icon" onclick="editVaccine(\'' + v.id + '\')">✏️</button><button class="btn-icon" onclick="deleteVaccine(\'' + v.id + '\')">🗑️</button></div>' +
+      '</div>';
+  }).join('') + '</div>';
+}
+
+function setVaccineFilter(catId) {
+  currentFilter.vaccine = catId;
+  renderVaccine();
+}
+
+function editVaccine(id) {
+  var vaccine = DB.vaccines.get().find(function(v) { return v.id === id; });
+  if (!vaccine) return;
+  showModal('<div class="modal-header"><span class="modal-title">编辑疫苗记录</span><button class="modal-close" onclick="hideModal()">✕</button></div>' + vaccineForm(vaccine));
+}
+
+function deleteVaccine(id) {
+  if (!confirm('确定删除这条疫苗记录？')) return;
+  DB.vaccines.set(DB.vaccines.get().filter(function(v) { return v.id !== id; }));
+  showToast('已删除');
+  renderVaccine();
+}
+
+// ==================== Food Page ====================
+function renderFood() {
+  var allFoods = DB.foods.get().sort(function(a,b) { return new Date(b.openDate) - new Date(a.openDate); });
+  var container = document.getElementById('food-content');
+
+  // 按时间段筛选
+  var now = new Date();
+  var cutoff = null;
+  var periodLabel = '所有时间';
+  if (currentFoodPeriod !== 'all') {
+    var days = parseInt(currentFoodPeriod);
+    cutoff = new Date(now.getTime() - days * 86400000);
+    periodLabel = '过去' + currentFoodPeriod + '天';
+  }
+  var foods = cutoff
+    ? allFoods.filter(function(f) { return f.openDate && new Date(f.openDate + 'T00:00:00') >= cutoff; })
+    : allFoods;
+
+  // 计算总花费
+  var totalCost = 0;
+  foods.forEach(function(f) {
+    if (f.price) totalCost += parseFloat(f.price);
+  });
+
+  // 更新统计卡片
+  document.getElementById('food-total-cost').textContent = '¥' + totalCost.toFixed(2);
+  var labelEl = document.querySelector('#food-cost-summary .label');
+  labelEl.textContent = '在' + periodLabel + '内被猫咪掏空了';
+  document.getElementById('food-cost-period').textContent = '共 ' + foods.length + ' 包猫粮';
+
+  if (foods.length === 0) {
+    container.innerHTML = '<div class="empty-state"><div class="icon">🍖</div><p>该时间段没有猫粮开包记录</p></div>';
+    return;
+  }
+
+  container.innerHTML = '<div class="card">' + foods.map(function(f) {
+    var name = f.brand + (f.flavor ? ' · ' + f.flavor : '');
+    return '<div class="record-item">' +
+      '<div class="record-info">' +
+        '<div class="record-text"><h4>' + name + '</h4><p>开包日期: ' + formatDate(f.openDate) + (f.price ? ' · ¥' + f.price : '') + '</p></div>' +
+      '</div>' +
+      '<div class="record-value">' + f.weight + ' kg</div>' +
+      '<div class="record-actions"><button class="btn-icon" onclick="editFood(\'' + f.id + '\')">✏️</button><button class="btn-icon" onclick="deleteFood(\'' + f.id + '\')">🗑️</button></div>' +
+      '</div>';
+  }).join('') + '</div>';
+}
+
+function filterFood(period) {
+  currentFoodPeriod = period;
+  // 更新按钮状态
+  document.querySelectorAll('#food-filter .filter-btn').forEach(function(btn) {
+    btn.classList.toggle('active', btn.dataset.period === period);
+  });
+  renderFood();
+}
+
+function editFood(id) {
+  var food = DB.foods.get().find(function(f) { return f.id === id; });
+  if (!food) return;
+  showModal('<div class="modal-header"><span class="modal-title">编辑猫粮记录</span><button class="modal-close" onclick="hideModal()">✕</button></div>' + foodForm(food));
+}
+
+function deleteFood(id) {
+  if (!confirm('确定删除这条猫粮记录？')) return;
+  DB.foods.set(DB.foods.get().filter(function(f) { return f.id !== id; }));
+  showToast('已删除');
+  renderFood();
+}
+
+// ==================== Init ====================
+// 独立版：启动在 Auth 模块中完成，先检查登录再加载数据
+</script>
+</body>
+</html>
